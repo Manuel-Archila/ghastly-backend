@@ -53,6 +53,9 @@ class Transaction(Base):
     is_reconciled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     is_tax_relevant: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     is_extraordinary: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    # Ajuste de saldo (caso 9): mueve el saldo pero no es gasto ni ingreso —
+    # `query_filters.exclude_non_flows()` lo saca de todo reporte. Solo lo pone el servidor.
+    is_adjustment: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     affects_closed_period: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )

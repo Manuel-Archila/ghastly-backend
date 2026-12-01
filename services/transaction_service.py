@@ -40,7 +40,7 @@ from schemas.transactions import (
 from services import budget_service, transaction_template_service
 from services.category_requirement import ensure_category_present
 from services.change_log import record_change
-from services.query_filters import exclude_transfers
+from services.query_filters import exclude_non_flows
 from storage.models.account import Account
 from storage.models.category import Category
 from storage.models.debt import DebtPayment
@@ -758,7 +758,7 @@ async def get_stats(
     stmt = select(Transaction).where(
         Transaction.user_id == user_id, Transaction.deleted_at.is_(None)
     )
-    stmt = exclude_transfers(stmt)  # regla de negocio 1
+    stmt = exclude_non_flows(stmt)  # regla de negocio 1 y caso 9
     if account_id is not None:
         stmt = stmt.where(Transaction.account_id == account_id)
     if category_id is not None:

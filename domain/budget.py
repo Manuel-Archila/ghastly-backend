@@ -2,7 +2,7 @@
 
 Funciones puras — el service (`services/budget_service.py`) es quien junta
 `spent_cents` desde la DB (sumando transacciones, ya sin transferencias
-por `exclude_transfers()`) y le pasa los números a este módulo.
+por `exclude_non_flows()`) y le pasa los números a este módulo.
 """
 
 from __future__ import annotations

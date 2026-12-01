@@ -24,6 +24,7 @@ from schemas.accounts import (
     AccountStatementOut,
     AccountUpdate,
 )
+from schemas.transactions import TransactionOut
 from services.change_log import record_change
 from services.reserved_categories import get_or_create_adjustment_category
 from storage.models.account import Account
@@ -193,12 +194,18 @@ async def adjust_account(
         date=today_in_business_tz(),
         notes=data.note,
         is_reconciled=True,
+        # No es gasto ni ingreso: corrige el saldo. Queda fuera de reportes y
+        # presupuesto (`query_filters.exclude_non_flows`), pero sí mueve el saldo.
+        is_adjustment=True,
     )
     db.add(transaction)
     account.current_balance_cents = data.real_balance_cents
     account.balance_recalculated_at = datetime.now(UTC)
     account.updated_at = datetime.now(UTC)
     await db.flush()
+    # Carga los `server_default` (created_at, tags...) para emitir la
+    # transacción completa: con solo id/kind/monto la app no puede guardarla.
+    await db.refresh(transaction)
 
     await record_change(
         db,
@@ -206,12 +213,7 @@ async def adjust_account(
         entity_type="transaction",
         op="upsert",
         entity=transaction,
-        payload={
-            "id": str(transaction.id),
-            "account_id": str(account.id),
-            "kind": kind,
-            "amount_cents": amount,
-        },
+        payload=TransactionOut.model_validate(transaction).model_dump(mode="json"),
     )
     await record_change(
         db,

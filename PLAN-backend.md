@@ -231,7 +231,7 @@ Estas son las que hacen que la app no sea una calculadora rota. Cada una tiene t
 
 | # | Regla | Implementación |
 |---|---|---|
-| 1 | **Transferencias no son gasto** | Dos filas `kind='transfer'` con el mismo `transfer_group_id`, creadas atómicamente por `POST /transactions/transfer`. **Todo reporte excluye `kind='transfer'`.** Un solo helper, `exclude_transfers()`, usado por todos los queries de reporte. |
+| 1 | **Transferencias no son gasto** | Dos filas `kind='transfer'` con el mismo `transfer_group_id`, creadas atómicamente por `POST /transactions/transfer`. **Todo reporte excluye `kind='transfer'`.** Un solo helper, `exclude_non_flows()`, usado por todos los queries de reporte (también excluye los ajustes de saldo, `is_adjustment`). |
 | 2 | **Reembolso** | `POST /transactions/{id}/refund` crea un `kind='income'` con `refund_of_id`. En reportes de categoría **resta del gasto de la categoría original**, no suma a ingresos. La regla vive en `domain/`, no en SQL disperso. |
 | 3 | **Gasto compartido** | El gasto se registra completo. `receivables` guarda lo que me deben. El dashboard muestra "Por cobrar: Q X" aparte del patrimonio. Al liquidar se crea un ingreso ligado. |
 | 4 | **Compra en USD** | Se guarda `amount_cents` (USD), `fx_rate` y `base_amount_cents` (GTQ). **Congelado.** Cambiar la tasa de hoy jamás toca transacciones pasadas. |

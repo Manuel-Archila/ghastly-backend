@@ -117,12 +117,12 @@ migrations/  SQL versionado (pyway).
 
 Están detalladas en `PLAN-backend.md` §6 con su implementación. Las que más se rompen al escribir código nuevo:
 
-1. **Las transferencias no son gasto ni ingreso.** Todo query de reporte pasa por el helper `exclude_transfers()`. Si escribes un reporte nuevo y no lo usas, el reporte está mal.
+1. **Las transferencias no son gasto ni ingreso, y el ajuste de saldo tampoco.** Todo query de reporte, presupuesto o ingreso esperado pasa por el helper `exclude_non_flows()` (`services/query_filters.py`), que saca `kind='transfer'` y `is_adjustment=true`. Si escribes un reporte nuevo y no lo usas, el reporte está mal. Los saldos (ledger de cada cuenta) no pasan por ahí: ahí sí cuenta todo.
 2. **El pago de tarjeta es una transferencia.** Un gasto contra una cuenta `credit_card` que parece pago se rechaza con `USE_TRANSFER_FOR_CARD_PAYMENT`.
 3. **Una compra a cuotas no es gasto del mes.** Solo la cuota corriente impacta el presupuesto; el pasivo total se reporta aparte.
 4. **El monto en USD se congela.** `fx_rate` y `base_amount_cents` se guardan al crear y jamás se recalculan.
 5. **Un reembolso resta de la categoría original**, no suma a ingresos.
-6. **Los saldos son derivados.** `current_balance_cents` es caché; se recalcula en la misma transacción de DB que escribe el movimiento. Nunca se edita a mano — para eso está `POST /accounts/{id}/adjust`.
+6. **Los saldos son derivados.** `current_balance_cents` es caché; se recalcula en la misma transacción de DB que escribe el movimiento. Nunca se edita a mano — para eso está `POST /accounts/{id}/adjust`, que crea una transacción con `is_adjustment=true` (solo la pone el servidor, migración `V1_12`): mueve el saldo y el patrimonio, pero no cuenta como gasto ni ingreso del mes.
 7. **Advertir, no bloquear.** Un posible duplicado se crea igual y devuelve `data.warning`.
 8. **Un gasto o un ingreso no pueden existir sin categoría.** `domain/category_rule.py` + `services/category_requirement.ensure_category_present` (422 `CATEGORY_REQUIRED`, `field: category_id`). Aplica a transacciones, plantillas, reglas recurrentes y planes de cuotas, y también a `/sync/push` (reusa `create_transaction`/`update_transaction`; una mutación sin categoría vuelve como conflicto con `reason: CATEGORY_REQUIRED` sin tumbar el lote). Solo las transferencias entre cuentas propias pueden no tenerla. Los ingresos que crea el propio sistema traen la suya: liquidar un "Me deben" usa la categoría reservada de ingreso "Cobros" (`reserved_categories.get_or_create_receivable_income_category`) y un reembolso hereda la del gasto original. En una edición solo se evalúa si el PATCH **toca** `category_id` (o el `kind` de una plantilla): un gasto viejo sin categoría puede seguir editándose en lo demás.
 

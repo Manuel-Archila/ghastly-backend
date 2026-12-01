@@ -49,7 +49,7 @@ from schemas.budgets import (
 )
 from services import notification_preferences_service, push_service
 from services.change_log import record_change
-from services.query_filters import exclude_transfers
+from services.query_filters import exclude_non_flows
 from storage.models.budget import Budget, BudgetItem, BudgetPeriod, BudgetPeriodItem
 from storage.models.category import Category
 from storage.models.transaction import Transaction
@@ -440,7 +440,7 @@ async def update_item(
 async def income_for_month(db: AsyncSession, user_id: UUID, month: str) -> int:
     period_start, period_end = _month_bounds(month)
     amount_expr = func.coalesce(Transaction.base_amount_cents, Transaction.amount_cents)
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(func.coalesce(func.sum(amount_expr), 0)).where(
             Transaction.user_id == user_id,
             Transaction.kind == "income",
@@ -458,7 +458,7 @@ async def income_by_month(db: AsyncSession, user_id: UUID, months: list[str]) ->
     range_start, _ = _month_bounds(min(months))
     _, range_end = _month_bounds(max(months))
     month_expr = func.to_char(Transaction.date, "YYYY-MM")
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(
             month_expr,
             func.coalesce(
@@ -532,7 +532,7 @@ async def _spent_for_categories(
     period_start: date,
     period_end: date,
 ) -> int:
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(func.coalesce(func.sum(_signed_spend), 0)).where(
             Transaction.user_id == user_id,
             Transaction.category_id.in_(category_ids),
@@ -551,7 +551,7 @@ async def _spent_by_category(
     """Consumo neto de TODAS las categorías en una query. La clave `None`
     agrupa lo que no tiene categoría: entra al total del mes pero no a
     ningún ítem."""
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(Transaction.category_id, func.sum(_signed_spend))
         .where(
             Transaction.user_id == user_id,

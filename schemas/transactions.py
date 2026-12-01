@@ -108,6 +108,7 @@ class TransactionOut(BaseModel):
     is_reconciled: bool
     is_tax_relevant: bool
     is_extraordinary: bool
+    is_adjustment: bool = False
     affects_closed_period: bool
     tags: list[str]
     created_at: datetime

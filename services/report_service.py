@@ -100,7 +100,7 @@ from services import (
     recurring_service,
     transaction_service,
 )
-from services.query_filters import exclude_transfers
+from services.query_filters import exclude_non_flows
 from storage.models.category import Category
 from storage.models.debt import DebtPayment
 from storage.models.installment import InstallmentPlan
@@ -164,7 +164,7 @@ async def _category_rows(
     condition: ColumnElement[bool] = _spend_or_refund if kind == "expense" else _real_income
     amount_expr = _signed_spend if kind == "expense" else _amount_in_gtq
 
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(Category.id, Category.name, func.coalesce(func.sum(amount_expr), 0))
         .join(Transaction, Transaction.category_id == Category.id)
         .where(
@@ -392,7 +392,7 @@ async def get_cashflow_series(
     # Vista de caja bruta, igual que el flujo del mes de /reports/dashboard:
     # NO se netean los reembolsos (kind=income tal cual quedó guardado).
     period_expr = cast(func.date_trunc(granularity, Transaction.date), SqlDate)
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(period_expr, Transaction.kind, func.sum(_amount_in_gtq))
         .where(
             Transaction.user_id == user_id,
@@ -496,7 +496,7 @@ async def get_trends(db: AsyncSession, user_id: UUID, months: int | None) -> Tre
     _, date_to = _month_bounds(month_list[-1])
 
     period_expr = cast(func.date_trunc("month", Transaction.date), SqlDate)
-    stmt = exclude_transfers(
+    stmt = exclude_non_flows(
         select(period_expr, Transaction.kind, func.sum(_amount_in_gtq))
         .where(
             Transaction.user_id == user_id,
@@ -511,7 +511,7 @@ async def get_trends(db: AsyncSession, user_id: UUID, months: int | None) -> Tre
 
     # Ingreso real (sin reembolsos, regla de negocio 5) de la misma ventana,
     # partido por is_extraordinary para los dos promedios del caso 12.
-    income_stmt = exclude_transfers(
+    income_stmt = exclude_non_flows(
         select(_amount_in_gtq, Transaction.is_extraordinary).where(
             Transaction.user_id == user_id,
             _real_income,
